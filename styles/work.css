@@ -277,6 +277,90 @@ html.reader-snap .reader-snap-point { scroll-snap-align: start; scroll-snap-stop
 }
 @media (max-width: 1068px) { .project-image-placeholder { margin: 36px 0; } }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .project-image-placeholder { margin: 32px 0; } }
+/* A picture or a video loop on its own between the text, as in an Apple Newsroom
+   article (RS24): the gallery picture's size, 3:2 shape, corners and shadow, with
+   the gallery's gaps: 44 px to the text above and below and 16 px to its caption
+   (36 / 12 on a tablet, 32 / 12 on a phone). The caption lines up with the text,
+   like the gallery's: on a phone the picture reaches 6 px past it on each side. */
+.project-figure {
+  --picture-width: min(58ch * 1.4, (100vw - 20px) * .88);
+  --figure-air: 44px;
+  --caption-gap: 16px;
+  width: var(--picture-width);
+  margin: var(--figure-air) 0 var(--figure-air) calc(50% - var(--picture-width) / 2);
+}
+.project-figure-frame {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: var(--image-border);
+  border-radius: var(--image-radius);
+  background: var(--bg);
+  box-shadow: 0 4px 10px rgba(48, 48, 46, .18);
+}
+.project-figure-frame picture { display: contents; }
+.project-figure-frame img,
+.project-figure-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The caption keeps the text's size for its width (58ch) and sets its words small. */
+.project-figure figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: min(58ch, 100% - 12px);
+  margin: var(--caption-gap) auto 0;
+}
+.project-figure figcaption p,
+.project-figure figcaption button {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: -.01em;
+}
+/* The loop: the video lies over its first frame (a picture, so it loads like one),
+   see-through until it plays. Its Pause / Play sits at the caption's right end, where
+   Apple's captions have their download mark: the menus' grey, darker when pointed
+   at, with a 44 px tall touch area that takes no room. Two bars while it plays, a
+   triangle while it's stopped (work.js sets is-paused). */
+.project-loop video { cursor: pointer; }
+.project-figure figcaption button {
+  flex: none;
+  margin: -14px 0;
+  padding: 14px 0 14px 12px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .2s ease;
+}
+.project-figure figcaption button:hover,
+.project-figure figcaption button:focus-visible { color: var(--fg); }
+.project-figure figcaption button::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 7px;
+  height: 8px;
+  margin-right: 6px;
+  border: solid currentColor;
+  border-width: 0 2.5px;
+}
+.project-loop.is-paused figcaption button::before {
+  width: 0;
+  border-width: 4px 0 4px 7px;
+  border-color: transparent transparent transparent currentColor;
+}
+@media (max-width: 1068px) { .project-figure { --figure-air: 36px; --caption-gap: 12px; } }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { .project-figure { --figure-air: 32px; } }
+@media (max-width: 760px) { .project-figure { --picture-width: min(100vw - 32px, 58ch + 12px); } }
 /* About 75 characters a line, like Apple Newsroom's articles (58ch of Georgia). */
 .project-panel > p:not(.project-tagline) {
   max-width: 58ch;

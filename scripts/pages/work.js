@@ -450,14 +450,19 @@ import { createRest, REST, REST_TOUCH, REST_LEAVE } from '../shared/rest.js';
     if (hit >= 0) select(hit);
   });
 
+  // A renamed project keeps its old link: #pit-wall still picks RS24.
+  const RENAMED = { 'pit-wall': 'rs24' };
   const linked = () => {
     let id;
     try { id = decodeURIComponent(location.hash.slice(1)); } catch { return -1; }
+    id = RENAMED[id] ?? id;
     return panels.findIndex(panel => link(panel) === id);
   };
   select(linked() >= 0 ? linked() : current, { first: true });
   flow.classList.add('is-placed');
-  if (location.pathname !== page) history.replaceState(null, '', page + location.search + location.hash);
+  // The address shows the project's current link, also when it was opened by an old one.
+  const hash = linked() >= 0 ? `#${link(panels[linked()])}` : location.hash;
+  if (location.pathname !== page || location.hash !== hash) history.replaceState(null, '', page + location.search + hash);
   addEventListener('hashchange', () => { if (linked() >= 0) select(linked()); });
   // The header's menus, and the project's title moving into the header (work-title.js).
   dockProjectTitle({ panels, labels: labels.map(label => label.textContent), ids: panels.map(link), select });
@@ -590,3 +595,33 @@ if (galleries.length) import('../vflow/vflow.js').then(({ createVFlow }) => {
     restGallery(gallery);
   });
 }).catch(error => console.warn('Gallery enhancement unavailable:', error));
+
+// A project's video loop (RS24): silent. Its file is fetched only once it comes on
+// screen, where it plays; off screen, or in a project that isn't showing, it stops.
+// "Pause" under it, or a click on the picture, stops and starts it. With reduced
+// motion, or where the browser won't start a video by itself (an iPhone in Low
+// Power Mode), it waits for "Play". Until it plays, its first frame shows as a
+// picture underneath (work.html).
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+document.querySelectorAll('.work-content .project-loop').forEach(loop => {
+  const video = loop.querySelector('video'), button = loop.querySelector('figcaption button');
+  if (!video || !button) return;
+  let wanted = !reducedMotion.matches, onScreen = false;
+  const show = () => {
+    button.textContent = wanted ? 'Pause' : 'Play';
+    loop.classList.toggle('is-paused', !wanted);
+  };
+  const sync = () => {
+    if (!wanted || !onScreen) { video.pause(); return; }
+    video.play()?.catch(error => { if (error.name === 'NotAllowedError') { wanted = false; show(); } });
+  };
+  const toggle = () => { wanted = !wanted; show(); sync(); };
+  button.addEventListener('click', toggle);
+  video.addEventListener('click', toggle);
+  new IntersectionObserver(entries => {
+    onScreen = entries[entries.length - 1].isIntersecting;
+    sync();
+  }, { threshold: .25 }).observe(video);
+  show();
+  button.hidden = false;
+});

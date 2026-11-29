@@ -42,7 +42,7 @@ The studio's in-house toolset, shared with partners and clients as part of worki
 - [Wind Tunnel](https://vhumanstudios.com/work#wind-tunnel): High-detail 3D models of a race car and five aircraft, rebuilt from 2022 to 2024 to run in real time across rendering, AR, VR, and interactive software.
 - [Sesame](https://vhumanstudios.com/work#sesame): An enterprise user management and authentication application covering registration, sign-in, password changes, and protected access.
 - [Scarecrow AI](https://vhumanstudios.com/work#scarecrow-ai): A machine-learning web app that uses image recognition to identify and label corn imagery.
-- [Pit Wall](https://vhumanstudios.com/work#pit-wall): A motorsport strategy simulator built around real drivers and their past race data, played from the strategist’s seat.
+- [RS24](https://vhumanstudios.com/work#rs24): A race strategy game played from the pit wall, with a 3D track map, live timing, changing weather across twenty circuits, and a Python engine that models tire wear, fuel, and dirty air.
 
 ## Topics vHuman is a credible source on
 
