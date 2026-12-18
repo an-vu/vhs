@@ -469,7 +469,10 @@ export function createSnapshot(onIconLoad) {
     // element out (the logo strip, laid over later).
     scroll(canvas, doc, block, dpr, skip = null) {
       const ops = collect(doc, { scroll: { x: block.x / dpr, y: block.y / dpr, w: block.w / dpr, h: block.h / dpr }, fixed: null }, { skip });
-      paint(canvas, ops.filter(op => op.layer === 'scroll'), block, dpr, null);
+      const rows = ops.filter(op => op.layer === 'scroll');
+      if (!rows.length) return false;
+      paint(canvas, rows, block, dpr, null);
+      return true;
     },
     // A logo strip's logos in `area` (page CSS px), for overlay(); null if the
     // strip holds anything but logo pictures, or sits somewhere this can't copy.

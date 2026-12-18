@@ -19,6 +19,9 @@ import { createRest, REST, REST_TOUCH, REST_LEAVE } from '../shared/rest.js';
   const track = flow.querySelector('.project-flow-track');
   const tabs = [...track.querySelectorAll('[role="tab"]')];
   const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+  // Both lenses travel with their own rows, above and below the articles.
+  // No project media can pass underneath either lens.
+  panels.forEach(panel => panel.dataset.glassIgnore = '');
   // A project's link is its panel's id without "panel-" (#kobachi picks
   // #panel-kobachi), so no element has it and the browser never jumps down to a
   // panel. It goes on the page's clean address (/work, also when opened as /work.html).
@@ -488,6 +491,9 @@ import { createRest, REST, REST_TOUCH, REST_LEAVE } from '../shared/rest.js';
   // project's last lines do, and its glass grows once they've landed
   // (riseLogoStrip). Neither before the project's text has come (pending, arrive()).
   const strip = document.querySelector('.work-clients');
+  // The heading stays above the lens. Copying it forces a canvas readback
+  // just as the moving logos enter the viewport.
+  strip?.querySelector('.work-clients-label')?.setAttribute('data-glass-ignore', '');
   driftLogoStrip(strip);
   const landed = s => s.delay <= 0 && Math.abs(s.target - s.value) * 44 < 1 && Math.abs(s.velocity) * 44 < 20;
   const onScreen = element => { const box = element.getBoundingClientRect(); return box.height > 0 && box.bottom > 0 && box.top < innerHeight; };
@@ -578,7 +584,9 @@ function restGallery(gallery) {
 const phoneGallery = matchMedia('(max-width: 760px)');
 const galleries = [...document.querySelectorAll('.work-content .project-gallery')];
 if (galleries.length) import('../vflow/vflow.js').then(({ createVFlow }) => {
-  galleries.forEach(container => {
+  // A hidden project's snap rail, image layers and observers can wait until
+  // it opens. The panel's toggle fires synchronously when it becomes visible.
+  function enhance(container) {
     const images = [...container.querySelectorAll('figure')].map(figure => {
       const image = figure.querySelector('img');
       const sources = [...figure.querySelectorAll('picture > source')].map(source => ({
@@ -593,10 +601,15 @@ if (galleries.length) import('../vflow/vflow.js').then(({ createVFlow }) => {
     try { gallery = createVFlow(images, title, { sideCards: () => phoneGallery.matches ? 1 : 2 }); container.replaceChildren(gallery); }
     catch (error) { console.warn('Gallery kept as static images:', error); return; }
     restGallery(gallery);
+  }
+  galleries.forEach(container => {
+    const panel = container.closest('.project-panel');
+    if (!panel.hidden) enhance(container);
+    else panel.addEventListener('toggle', () => enhance(container), { once: true });
   });
 }).catch(error => console.warn('Gallery enhancement unavailable:', error));
 
-// A project's video loop (RS24): silent. Its file is fetched only once it comes on
+// A project's video loop: silent. Its file is fetched only once it comes on
 // screen, where it plays; off screen, or in a project that isn't showing, it stops.
 // "Pause" under it, or a click on the picture, stops and starts it. With reduced
 // motion, or where the browser won't start a video by itself (an iPhone in Low

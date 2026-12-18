@@ -250,7 +250,10 @@ export function createGlassRenderer(canvas, { extra = {}, uniforms, fit = false 
     if (x1 <= x0 || y1 <= y0) return;
     if (x0 === out.x && y0 === out.y && x1 - x0 === out.w && y1 - y0 === out.h) return;
     Object.assign(out, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
-    canvas.width = out.w; canvas.height = out.h;
+    // Assigning either dimension resets the WebGL drawing buffer, even if
+    // the value is unchanged. Vertical scrolling usually changes only height.
+    if (canvas.width !== out.w) canvas.width = out.w;
+    if (canvas.height !== out.h) canvas.height = out.h;
     Object.assign(canvas.style, { left: `${out.x / dpr}px`, top: `${out.y / dpr}px`, width: `${out.w / dpr}px`, height: `${out.h / dpr}px` });
   }
 
@@ -284,6 +287,12 @@ export function createGlassRenderer(canvas, { extra = {}, uniforms, fit = false 
     }
     band.ops = null;
     band.box = band.element?.isConnected ? boxOf(band.element) : null;
+    // Only rasterize logos near the lens. Leave a column of lead time for
+    // incoming icons, without converting the entire strip to bitmaps at once.
+    if (band.box) {
+      band.left = Math.max(band.box[0], x0 - 64);
+      band.right = Math.min(band.box[2], x1 + 64);
+    }
     if (band.box && !band.checked) {
       band.checked = true;
       if (!logos()) { band.fast = false; band.element = band.box = null; dirty = true; }
@@ -549,12 +558,15 @@ export function createGlassRenderer(canvas, { extra = {}, uniforms, fit = false 
     const target = left > 0 || right < ring.w ? part : strip;
     for (let y = a; y < b;) {
       const offset = ((y % ring.rows) + ring.rows) % ring.rows, n = Math.min(b - y, ring.rows - offset);
-      snapshot.scroll(target, doc, { x: left, y, w: right - left, h: n }, dpr, band.box ? band.element : null);
+      const block = { x: left, y, w: right - left, h: n };
+      const painted = snapshot.scroll(target, doc, block, dpr, band.box ? band.element : null);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, ringTexture.texture);
-      const pixels = target.getContext('2d').getImageData(0, 0, target.width, target.height).data;
-      if (band.box) underStrip(pixels, { x: left, y, w: target.width, h: target.height });
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, left, offset, target.width, target.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      // A blank background needs transparent pixels, not a canvas readback.
+      const pixels = painted ? target.getContext('2d').getImageData(0, 0, block.w, n).data
+        : new Uint8ClampedArray(block.w * n * 4);
+      if (band.box) underStrip(pixels, block);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, left, offset, block.w, n, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       y += n;
     }
   }
@@ -567,7 +579,8 @@ export function createGlassRenderer(canvas, { extra = {}, uniforms, fit = false 
   }
   // This frame's logos (page-snapshot.js strip()), null if they can't be laid over.
   function logos() {
-    const [x0, y0, x1, y1] = band.box;
+    const [, y0, , y1] = band.box;
+    const { left: x0, right: x1 } = band;
     return band.ops ??= snapshot.strip(doc, band.element, { x: x0 / dpr, y: y0 / dpr, w: (x1 - x0) / dpr, h: (y1 - y0) / dpr });
   }
   // A freshly painted block of the ring (straight RGBA, painted without the
