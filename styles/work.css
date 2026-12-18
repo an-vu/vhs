@@ -162,7 +162,13 @@
    behind the header's words once the title has moved up (work-title.js sets
    --leaving). A switch: 1 = on, 0 = off. A filter, since the
    entrance owns its opacity. */
-.project-panel { --tagline-fade: 1; }
+.project-panel {
+  --tagline-fade: 1;
+  --image-radius: 10px;
+}
+@media (max-width: 415px) {
+  .project-panel { --image-radius: 0; }
+}
 /* The reading position: the title landed in the header and the project's first
    picture just below the blur, where coming down catches for a moment, a detent
    (work-title.js). A switch: 1 = on, 0 = off. */
