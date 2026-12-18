@@ -135,7 +135,7 @@ export function createVFlow(images, title = "Project", options = {}) {
   }
   function show(index) {
     // Finish the current journey before accepting another navigation request.
-    if (frame) return;
+    if (frame || scrolling || drag?.horizontal) return;
     if (!loopEnabled) index = wrap(index);
     stop();
     target = index;
@@ -148,6 +148,7 @@ export function createVFlow(images, title = "Project", options = {}) {
       position = target = wrap(target);
       state.journey = null;
       paint();
+      alignRail();
       announce();
       return;
     }
@@ -243,6 +244,7 @@ export function createVFlow(images, title = "Project", options = {}) {
       else {
         position = target = wrap(target);
         state.journey = null;
+        alignRail();
         stop();
         announce();
       }
@@ -259,8 +261,13 @@ export function createVFlow(images, title = "Project", options = {}) {
     if (nextWidth === state.cardWidth && nextWidth / width === state.centerFraction) return;
     state.cardWidth = nextWidth;
     state.centerFraction = state.cardWidth / width;
-    if (frame) { stop(); show(target); }
-    else paint();
+    unit = Math.round(Math.max(96, Math.min(210, nextWidth * .32)));
+    rail.style.setProperty("--step", unit + "px");
+    if (frame || scrolling) {
+      state.journey = null;
+      position = target;
+      settle();
+    } else { alignRail(); paint(); }
   }
   // Warm only galleries approaching the viewport, not every gallery on the page.
   let prepared = false;
@@ -279,35 +286,181 @@ export function createVFlow(images, title = "Project", options = {}) {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     event.preventDefault(); event.stopPropagation();
-    if (frame) return;
+    if (frame || scrolling || drag?.horizontal) return;
     show(target + step);
     if (controls.contains(event.target)) indicators[wrap(target)].focus({ preventScroll: true });
   });
-  stage.addEventListener("pointerdown", event => {
-    if (frame || !event.isPrimary || event.button !== 0) return;
-    suppressClick = false;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
+  // Like the Work dock, let the browser coast and snap touch and trackpad
+  // input. Keep the stage sticky so the real card buttons remain tappable.
+  const rail = document.createElement("div");
+  rail.className = "vflow-rail";
+  rail.append(stage);
+  const origin = loopEnabled ? 48 : 0;
+  const end = loopEnabled ? origin * 2 : images.length - 1;
+  for (let i = 0; i <= end && images.length > 1; i++) {
+    const stop = document.createElement("span");
+    stop.style.left = `calc(var(--step) * ${i})`;
+    rail.append(stop);
+  }
+  let unit = 0, base = 0, aligned = 0, scrolling = false, timer;
+  function alignRail() {
+    if (!unit || images.length < 2) return;
+    // Recenter only at rest, leaving room for another flick in either direction.
+    base = loopEnabled ? position - origin : 0;
+    aligned = (position - base) * unit;
+    rail.scrollLeft = aligned;
+  }
+  function takeOver() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    animations.forEach(animation => animation.cancel());
+    animations = [];
+    state.journey = null;
+    velocity = 0;
+    lastInput = performance.now();
+    target = position;
+    gallery.classList.add("is-moving");
+  }
+  function settle() {
+    clearTimeout(timer);
+    scrolling = false;
+    position = target = wrap(Math.round(position));
+    state.direction = 0;
+    state.journey = null;
+    velocity = 0;
+    alignRail();
+    stop();
+    announce();
+  }
+  // A critically damped spring follows the native rail or projected mouse
+  // stop. Preserve velocity between input events, including during release.
+  let previousTime, velocity = 0, lastInput;
+  function follow(next) {
+    const now = performance.now();
+    const tracking = scrolling || drag?.horizontal;
+    const elapsed = Math.max(16, now - lastInput);
+    const speed = tracking ? (next - target) / elapsed : 0;
+    lastInput = now;
+    target = loopEnabled ? next : wrap(next);
+    // Anticipate a fast throw before release, but only move as far as the
+    // actual input. A pause or reversal withdraws the prediction.
+    const lead = Math.abs(speed) > .006 ? speed * 240 : 0;
+    const to = Math.round(loopEnabled ? target + lead : wrap(target + lead));
+    const from = Math.round(position);
+    const journey = state.journey;
+    if (journey && (to - position) * (journey.to - journey.from) > 0) {
+      journey.to = to;
+    } else if (Math.abs(to - from) > settings.longJumpThreshold) {
+      state.journey = { from, to, swipe: true };
+    } else {
+      state.journey = null;
+    }
+    if (frame) return;
+    previousTime = performance.now();
+    frame = requestAnimationFrame(advance);
+  }
+  function advance(now) {
+    frame = 0;
+    const dt = Math.max(0, Math.min(32, now - previousTime)) / 1000;
+    previousTime = now;
+    const gap = target - position;
+    const tracking = scrolling || drag?.horizontal;
+    if (tracking && state.journey && now - lastInput > 70) {
+      state.journey.to = Math.round(target);
+    }
+    // Longer throws build more speed but take longer to travel. Solve the
+    // spring over elapsed seconds so the curve works at both 60 and 120 Hz.
+    const rate = (drag?.horizontal ? 23 : 17) / Math.sqrt(1 + 2 * Math.abs(gap));
+    const decay = Math.exp(-rate * dt);
+    const drift = (velocity - rate * gap) * dt;
+    const remaining = (gap - drift) * decay;
+    velocity = (velocity - rate * drift) * decay;
+    const arrived = reducedMotion.matches || remaining * gap <= 0 ||
+      (Math.abs(remaining) < .002 && Math.abs(velocity) < .05);
+    const next = arrived ? target : target - remaining;
+    if (arrived) velocity = 0;
+    // Keep the same fold while reversing partway through a card. Switching
+    // departure and arrival poses mid-turn would make both borders jump.
+    if (Number.isInteger(position) || Math.floor(position) !== Math.floor(next)) {
+      state.direction = Math.sign(gap);
+    }
+    position = next;
+    if (position === target && !tracking) { settle(); return; }
+    paint();
+    if (position !== target) frame = requestAnimationFrame(advance);
+  }
+  function finishScroll() {
+    if (!scrolling) return;
+    scrolling = false;
+    follow(Math.round(target));
+  }
+  rail.addEventListener("scroll", () => {
+    if (!unit || drag?.horizontal) return;
+    const next = base + rail.scrollLeft / unit;
+    if (!scrolling && Math.abs(rail.scrollLeft - aligned) < 1) return;
+    if (!scrolling) takeOver();
+    scrolling = true;
+    follow(next);
+    if (!("onscrollend" in rail)) {
+      clearTimeout(timer);
+      timer = setTimeout(finishScroll, 180);
+    }
   });
-  stage.addEventListener("pointermove", event => {
-    if (!drag || event.pointerId !== drag.id) return;
-    // Let go outside before it moved sideways: no button held any more.
-    if (event.pointerType === "mouse" && event.buttons === 0 && !drag.horizontal) { drag = null; return; }
-    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if (!drag.horizontal && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      drag.horizontal = true;
+  rail.addEventListener("scrollend", finishScroll);
+
+  // Mouse drags use the dock’s last 100 ms of movement to project the stop.
+  stage.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || images.length < 2) return;
+    suppressClick = false;
+    if (event.pointerType === "touch") return;
+    const caught = !!frame || scrolling;
+    if (caught) {
+      scrolling = false;
+      clearTimeout(timer);
+      rail.scrollLeft = rail.scrollLeft;
+      takeOver();
+      paint();
+    }
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: position,
+      horizontal: caught, moves: [[event.timeStamp, event.clientX]] };
+    if (caught) {
       suppressClick = true;
       stage.setPointerCapture(event.pointerId);
     }
   });
-  stage.addEventListener("pointerup", event => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.x;
-    if (drag.horizontal && Math.abs(dx) > settings.swipeThreshold) show(target + (dx < 0 ? 1 : -1));
-    drag = null;
+  stage.addEventListener("pointermove", event => {
+    if (event.pointerId !== drag?.id || !unit) return;
+    if (!event.buttons) { release(event, true); return; }
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.horizontal) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      if (Math.abs(dx) <= 10 || Math.abs(dx) <= Math.abs(dy)) return;
+      drag.horizontal = suppressClick = true;
+      stage.setPointerCapture(event.pointerId);
+      takeOver();
+    }
+    const next = drag.from - dx / unit;
+    follow(next);
+    drag.moves.push([event.timeStamp, event.clientX]);
+    while (drag.moves.length > 1 && event.timeStamp - drag.moves[0][0] > 100) drag.moves.shift();
   });
-  stage.addEventListener("pointercancel", () => { drag = null; });
-  gallery.append(stage, ...captionLines.some(line => line.textContent) ? [captions] : [], controls, status);
+  function release(event, cancelled = false) {
+    if (event.pointerId !== drag?.id) return;
+    const held = drag;
+    drag = null;
+    if (!held.horizontal) return;
+    const [time, x] = held.moves.find(([t]) => event.timeStamp - t <= 100) || held.moves.at(-1);
+    const elapsed = event.timeStamp - time;
+    const speed = cancelled || reducedMotion.matches || elapsed > 100 || elapsed <= 0
+      ? 0 : (x - event.clientX) / elapsed / unit;
+    // Project from the pointer, not the slightly trailing rendered card.
+    const momentum = Math.max(-10, Math.min(10, speed * 499));
+    follow(Math.round(cancelled ? position : target + momentum));
+  }
+  stage.addEventListener("pointerup", event => release(event));
+  stage.addEventListener("pointercancel", event => release(event, true));
+  stage.addEventListener("lostpointercapture", event => release(event, true));
+  gallery.append(rail, ...captionLines.some(line => line.textContent) ? [captions] : [], controls, status);
   if (images.length === 1) gallery.classList.add("vflow-single");
   paint();
   const resize = new ResizeObserver(measure);
@@ -315,6 +468,7 @@ export function createVFlow(images, title = "Project", options = {}) {
   // Call before removing a gallery in a client-rendered application.
   gallery.destroy = () => {
     stop();
+    clearTimeout(timer);
     warmup.disconnect();
     resize.disconnect();
     gallery.remove();

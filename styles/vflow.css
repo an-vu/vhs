@@ -14,11 +14,34 @@
   margin: calc(var(--gallery-air) - var(--card-inset)) 0 calc(var(--gallery-air) + 4px - 18px)
 }
 
-.vflow-stage {
+.vflow-rail {
   position: relative;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-bottom: 16px;
+  margin-bottom: -16px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vflow-rail::-webkit-scrollbar { display: none }
+.vflow-rail > span {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
+}
+.vflow-rail > span:last-child { width: 100% }
+
+.vflow-stage {
+  position: sticky;
+  left: 0;
   height: var(--gallery-height);
   overflow: hidden;
-  touch-action: pan-y pinch-zoom;
+
 }
 
 /* Trim the sides only, so the cards' shadow is never cut off below them (on a
@@ -77,7 +100,9 @@
    its own layer in a nearby gallery, so the graphics chip blurs it: painted, the
    blur was redone on the processor over the whole photo whenever the card
    repainted (freezes on older Macs). Same blur either way. */
-.vflow.is-nearby .vflow-card img {
+/* During a flip, composite the photo and clipped border as one surface.
+   Separate filtered layers can round their projected edges differently. */
+.vflow.is-nearby:not(.is-moving) .vflow-card img {
   will-change: filter;
 }
 

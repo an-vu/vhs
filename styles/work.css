@@ -270,7 +270,8 @@ html.reader-snap .reader-snap-point { scroll-snap-align: start; scroll-snap-stop
      logos. The picture's surface fades (vflow.js moves the card
      itself), shadow and all. */
   .project-panel .vflow-surface { transition: opacity var(--fade-in) var(--fade-ease); }
-  .project-panel .vflow.is-resting .vflow-card:not([aria-current="true"]) .vflow-surface {
+  .project-panel .vflow.is-moving .vflow-surface { transition: none; }
+  .project-panel .vflow.is-resting:not(.is-moving) .vflow-card:not([aria-current="true"]) .vflow-surface {
     opacity: 0;
     transition-duration: var(--fade-out-slow);
   }

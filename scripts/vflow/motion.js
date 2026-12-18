@@ -28,8 +28,14 @@ export function createMotion(count, settings) {
         : 1 - ease(1 - distance);
     }
     // Passing cards stay folded. Only the departure and destination open.
-    const passing = state.journey && Math.abs(state.journey.to - state.journey.from) > settings.longJumpThreshold
-      && i !== wrap(Math.round(state.journey.from)) && i !== wrap(state.journey.to);
+    const journey = state.journey;
+    // A swipe can lap the gallery. Compare the unwrapped occurrence so the
+    // destination stays edge-on on earlier passes through the center.
+    const occurrence = Math.round(at + offset);
+    const passing = journey && Math.abs(journey.to - journey.from) > settings.longJumpThreshold
+      && (journey.swipe
+        ? occurrence > Math.min(journey.from, journey.to) && occurrence < Math.max(journey.from, journey.to)
+        : i !== wrap(Math.round(journey.from)) && i !== wrap(journey.to));
     if (passing) fold = 1;
     const outer = Math.min(1, Math.max(0, distance - 1));
     // With one card a side, the second layer doesn't fan out to the gallery's edge:
