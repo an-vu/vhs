@@ -216,13 +216,17 @@
       <section class="project-panel" id="panel-vhuman-year-five" role="tabpanel" aria-labelledby="tab-vhuman-year-five">
         <h2 class="project-title">vHuman, Year Five</h2>
         <p class="project-tagline">Home improvement.</p>
-        <figure class="project-figure">
+        <figure class="project-figure project-loop">
           <div class="project-figure-frame">
-            <picture><source type="image/avif" srcset="/images/projects/year-five/dots-1200.avif 1200w, /images/projects/year-five/dots-1800.avif 1800w"
+            <picture><source type="image/avif" srcset="/images/projects/year-five/dots-1200.avif 1200w"
               sizes="(max-width: 760px) 88vw, (max-width: 1200px) 85vw, 1000px"><img src="/images/projects/year-five/dots.jpg"
               alt="The vHuman wordmark centered among scattered gray and black dots." loading="lazy" decoding="async"></picture>
+            <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1">
+              <source src="/images/projects/year-five/dots-f35.mp4" type="video/mp4">
+            </video>
           </div>
-          <figcaption><p>Dots drift around the vHuman wordmark as the homepage opens.</p></figcaption>
+          <figcaption><p>Thousands of dots come together to form an F-35 behind the vHuman wordmark.</p>
+            <button type="button" hidden>Pause</button></figcaption>
         </figure>
         <p><strong>The only thing that’s changed is everything.</strong> The new vHuman website brings software,
           interactive experiences, and 3D work into one clear visual system, designed around the person
